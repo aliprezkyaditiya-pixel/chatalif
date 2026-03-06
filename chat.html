@@ -2,160 +2,152 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>ALIEF | Private Network</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALIEF | Global Chat</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 </head>
-<body class="flex h-screen">
+<body class="flex flex-col md:flex-row h-screen">
 
-    <div class="w-80 p-10 border-r border-white/5 hidden md:flex flex-col justify-between">
+    <div class="hidden md:flex w-80 p-10 border-r border-white/5 flex-col justify-between">
         <div>
-            <h2 class="font-black text-2xl text-cyan-400 mb-10 italic">ALIEF.LAB</h2>
+            <h2 class="font-black text-2xl text-cyan-400 mb-10">ALIEF.LAB</h2>
             <div class="glass p-6">
-                <p class="text-[10px] text-gray-500 font-bold uppercase mb-2">My Identity</p>
-                <h3 id="myName" class="text-lg font-bold text-white">Loading...</h3>
-                <p id="myID" class="text-cyan-400 text-sm font-mono tracking-tighter">ID-XXXX</p>
+                <p class="text-[10px] text-gray-500 font-bold uppercase mb-2">My Profile</p>
+                <h3 id="myName" class="text-lg font-bold">...</h3>
+                <p id="myID" class="text-cyan-400 text-sm font-mono tracking-tighter italic">...</p>
             </div>
         </div>
-        <p class="text-[10px] text-gray-600 uppercase tracking-widest">Secure Dimension v3.0</p>
+        <button onclick="localStorage.clear(); location.href='index.html'" class="text-left text-xs text-gray-600 hover:text-red-400">LOGOUT</button>
     </div>
 
-    <div class="flex-1 flex flex-col p-6 md:p-10 relative">
-        <div class="flex gap-4 mb-6">
-            <input type="text" id="targetID" placeholder="Masukkan ID Tujuan (ALF-XXXX)" class="flex-1">
-            <div class="w-14 h-14 glass flex items-center justify-center text-xl">🤝</div>
+    <div class="flex-1 flex flex-col p-4 md:p-10 relative h-full">
+        <div class="flex flex-col gap-2 mb-6">
+            <div class="md:hidden flex justify-between items-center mb-2 px-2">
+                <span class="font-black text-cyan-400">ALIEF.LAB</span>
+                <span id="mobileID" class="text-[10px] glass px-3 py-1">...</span>
+            </div>
+            <div class="flex gap-4">
+                <input type="text" id="targetID" placeholder="Masukkan ID Tujuan (ALF-XXXX)" class="flex-1">
+                <div id="statusDot" class="w-14 h-14 glass flex items-center justify-center text-xl">🛡️</div>
+            </div>
         </div>
 
-        <div id="display" class="flex-1 flex flex-col overflow-y-auto pr-4 mb-2">
-            </div>
+        <div id="display" class="flex-1 flex flex-col overflow-y-auto pr-2 mb-4 space-y-2"></div>
 
         <div id="typingIndicator" class="hidden flex items-center gap-2 px-4 mb-4">
-            <span class="text-[10px] text-gray-500 italic">Lawan bicara sedang mengetik</span>
+            <span class="text-[10px] text-gray-500 italic">Lawan bicara sedang ngetik...</span>
             <div class="flex gap-1">
-                <div class="dot w-1 h-1 bg-cyan-400 rounded-full" style="animation-delay: 0s"></div>
-                <div class="dot w-1 h-1 bg-cyan-400 rounded-full" style="animation-delay: 0.2s"></div>
-                <div class="dot w-1 h-1 bg-cyan-400 rounded-full" style="animation-delay: 0.4s"></div>
+                <div class="dot w-1 h-1 bg-cyan-400 rounded-full"></div>
+                <div class="dot w-1 h-1 bg-cyan-400 rounded-full"></div>
             </div>
         </div>
 
-        <div class="flex gap-4 glass p-2">
-            <input type="text" id="msgInput" placeholder="Ketik pesan atau emoji..." class="flex-1 bg-transparent border-none">
-            <button id="sendBtn" class="bg-cyan-400 text-black px-8 font-black rounded-xl hover:scale-95 transition">SEND</button>
+        <div class="flex items-center gap-2 glass p-2">
+            <button id="likeBtn" class="w-12 h-12 flex items-center justify-center text-2xl hover:scale-125 transition active:scale-90">❤️</button>
+            <input type="text" id="msgInput" placeholder="Ketik pesan..." class="flex-1 bg-transparent border-none">
+            <button id="sendBtn" class="bg-cyan-400 text-black px-8 font-black rounded-xl h-12 shadow-[0_0_20px_rgba(0,242,255,0.3)]">SEND</button>
         </div>
     </div>
 
     <script type="module">
-        import { db, collection, addDoc, query, where, onSnapshot, orderBy, serverTimestamp, doc, setDoc } from './firebase-config.js';
+        import { db, collection, addDoc, query, onSnapshot, orderBy, serverTimestamp, doc, setDoc } from './firebase-config.js';
 
         const myID = localStorage.getItem('alief_id');
         const myName = localStorage.getItem('alief_name');
+        
         document.getElementById('myID').innerText = myID;
         document.getElementById('myName').innerText = myName;
+        document.getElementById('mobileID').innerText = myID;
 
         const display = document.getElementById('display');
         const targetInput = document.getElementById('targetID');
         const msgInput = document.getElementById('msgInput');
-        const typingIndicator = document.getElementById('typingIndicator');
 
-        // --- 1. LOGIKA TYPING ---
-        let typingTimeout;
-        msgInput.addEventListener('input', () => {
-            const target = targetInput.value;
-            if(!target) return;
-
-            setDoc(doc(db, "typingStatus", myID), { isTyping: true, typingTo: target });
-
-            clearTimeout(typingTimeout);
-            typingTimeout = setTimeout(() => {
-                setDoc(doc(db, "typingStatus", myID), { isTyping: false, typingTo: "" });
-            }, 2000);
-        });
-
-        function listenTyping(target) {
-            if(!target) return;
-            onSnapshot(doc(db, "typingStatus", target), (docSnap) => {
-                const data = docSnap.data();
-                if (data && data.isTyping && data.typingTo === myID) {
-                    typingIndicator.classList.remove('hidden');
-                } else {
-                    typingIndicator.classList.add('hidden');
-                }
-            });
-        }
-
-        // --- 2. LOGIKA EMOJI EXPLOSION ---
-        function shootEmoji(emoji) {
-            const scalar = 5;
-            const emo = confetti.shapeFromText({ text: emoji, scalar });
-            confetti({ shapes: [emo], particleCount: 25, spread: 70, origin: { y: 0.7 }, scalar });
-        }
-
-        // --- 3. LOGIKA KIRIM CHAT ---
-        document.getElementById('sendBtn').onclick = async () => {
-            const text = msgInput.value.trim();
-            const target = targetInput.value;
-
-            if (text && target) {
-                // Deteksi jika hanya emoji
-                const isEmoji = /\p{Extended_Pictographic}/u.test(text) && text.length <= 4;
-                
-                await addDoc(collection(db, "messages"), {
-                    sender: myID,
-                    receiver: target,
-                    message: text,
-                    isEmoji: isEmoji,
-                    timestamp: serverTimestamp()
-                });
-                
-                if(isEmoji) shootEmoji(text);
-                msgInput.value = "";
-                // Matikan status ngetik langsung setelah kirim
-                setDoc(doc(db, "typingStatus", myID), { isTyping: false, typingTo: "" });
+        // Proteksi: Cek Target
+        function getValidTarget() {
+            const t = targetInput.value.trim();
+            if(!t) return null;
+            if(t === myID) {
+                alert("Alief, jangan chat diri sendiri!");
+                targetInput.value = "";
+                return null;
             }
+            return t;
+        }
+
+        // Efek Hati ❤️
+        function heartPop() {
+            const heart = confetti.shapeFromText({ text: '❤️', scalar: 4 });
+            confetti({ shapes: [heart], particleCount: 15, spread: 80, origin: { y: 0.8 }, scalar: 4 });
+        }
+
+        document.getElementById('likeBtn').onclick = () => {
+            if(getValidTarget()) { sendChat("❤️", true); heartPop(); }
         };
 
-        // --- 4. REAL-TIME CHAT LISTENER ---
-        let currentListener = null;
+        // Kirim Chat
+        async function sendChat(text, isEmoji = false) {
+            const target = getValidTarget();
+            if (text && target) {
+                await addDoc(collection(db, "messages"), {
+                    sender: myID, receiver: target, message: text, isEmoji: isEmoji, timestamp: serverTimestamp()
+                });
+                msgInput.value = "";
+                setDoc(doc(db, "typingStatus", myID), { isTyping: false });
+            }
+        }
 
-        function initChat() {
-            const target = targetInput.value;
-            if(!target) return;
+        document.getElementById('sendBtn').onclick = () => sendChat(msgInput.value.trim());
+        msgInput.onkeydown = (e) => { if(e.key === "Enter") sendChat(msgInput.value.trim()); };
 
-            // Bersihkan listener lama jika ganti target
-            if(currentListener) currentListener();
+        // Typing Status
+        msgInput.oninput = () => {
+            const t = getValidTarget();
+            if(t) setDoc(doc(db, "typingStatus", myID), { isTyping: true, typingTo: t });
+            clearTimeout(window.typingTimer);
+            window.typingTimer = setTimeout(() => setDoc(doc(db, "typingStatus", myID), { isTyping: false }), 2000);
+        };
 
+        // Listener Utama
+        let unsubMsg = null;
+        let unsubType = null;
+
+        function startSync() {
+            const target = targetInput.value.trim();
+            if(!target || target === myID) return;
+
+            if(unsubMsg) unsubMsg();
+            if(unsubType) unsubType();
+
+            // Sync Pesan
             const q = query(collection(db, "messages"), orderBy("timestamp", "asc"));
-            
-            currentListener = onSnapshot(q, (snapshot) => {
+            unsubMsg = onSnapshot(q, (snap) => {
                 display.innerHTML = "";
-                snapshot.forEach((doc) => {
-                    const data = doc.data();
-                    if ((data.sender == myID && data.receiver == target) || (data.sender == target && data.receiver == myID)) {
+                snap.forEach((d) => {
+                    const data = d.data();
+                    if((data.sender == myID && data.receiver == target) || (data.sender == target && data.receiver == myID)) {
                         const div = document.createElement('div');
-                        // Jika emoji, buat transparan dan besar
-                        div.className = `bubble ${data.sender == myID ? 'me' : 'them'} ${data.isEmoji ? 'text-6xl bg-transparent' : ''}`;
+                        div.className = `bubble ${data.sender == myID ? 'me' : 'them'} ${data.isEmoji ? 'text-6xl bg-transparent p-0' : ''}`;
                         div.innerText = data.message;
                         display.appendChild(div);
-                        
-                        // Efek jika lawan kirim emoji
-                        if(data.isEmoji && data.sender == target && data.timestamp) {
-                           // Cek timestamp agar tidak meledak terus saat scroll/load lama
-                           const msgTime = data.timestamp.toMillis();
-                           if(Date.now() - msgTime < 2000) shootEmoji(data.message);
-                        }
+                        if(data.message === "❤️" && data.sender === target) heartPop();
                     }
                 });
                 display.scrollTop = display.scrollHeight;
+                gsap.from(".bubble:last-child", { y: 15, opacity: 0, duration: 0.3 });
             });
 
-            listenTyping(target);
+            // Sync Typing
+            unsubType = onSnapshot(doc(db, "typingStatus", target), (s) => {
+                const d = s.data();
+                document.getElementById('typingIndicator').classList.toggle('hidden', !(d?.isTyping && d?.typingTo === myID));
+            });
         }
 
-        targetInput.addEventListener('change', initChat);
-        // Supaya langsung load kalau user ganti input target
-        targetInput.addEventListener('keyup', (e) => { if(e.key === 'Enter') initChat() });
+        targetInput.onchange = startSync;
     </script>
 </body>
 </html>
