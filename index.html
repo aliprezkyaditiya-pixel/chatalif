@@ -2,29 +2,48 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>ALIEF | Login</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALIEF | Secure Login</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
 </head>
 <body class="h-screen flex items-center justify-center p-6">
-    <div class="glass w-full max-w-md p-10 text-center">
-        <h1 class="text-3xl font-black mb-2">ALIEF<span class="text-cyan-400">ID</span></h1>
-        <p class="text-xs text-gray-500 mb-8 tracking-widest">PRIVATE ENCRYPTED CHAT</p>
+    <div class="glass w-full max-w-md p-10 text-center relative overflow-hidden">
+        <h1 class="text-4xl font-black mb-2 font-['Unbounded']">ALIEF<span class="text-cyan-400">ID</span></h1>
+        <p class="text-[10px] text-gray-500 mb-8 tracking-[0.4em] uppercase font-bold">Encrypted Access</p>
         
         <div class="flex flex-col gap-4">
-            <input type="text" id="username" placeholder="Masukkan Nama Anda">
-            <button id="loginBtn" class="bg-cyan-400 text-black font-black py-4 rounded-2xl hover:scale-105 transition">GENERATE ID & ENTER</button>
+            <input type="text" id="username" placeholder="Masukkan Nama Unik">
+            <p id="errorMsg" class="text-red-500 text-xs hidden italic">Username already exist! Coba nama lain.</p>
+            <button id="loginBtn" class="bg-cyan-400 text-black font-black py-4 rounded-2xl hover:scale-105 transition active:scale-95 shadow-[0_10px_30px_rgba(0,242,255,0.2)]">GENERATE ID & ENTER</button>
         </div>
     </div>
 
-    <script>
-        document.getElementById('loginBtn').onclick = () => {
-            const name = document.getElementById('username').value;
+    <script type="module">
+        import { db, collection, query, where, getDocs, setDoc, doc } from './firebase-config.js';
+
+        document.getElementById('loginBtn').onclick = async () => {
+            const name = document.getElementById('username').value.trim();
+            const errorMsg = document.getElementById('errorMsg');
+            
             if(name) {
-                const id = "ALF-" + Math.floor(1000 + Math.random() * 9000);
-                localStorage.setItem('alief_name', name);
-                localStorage.setItem('alief_id', id);
-                window.location.href = "chat.html";
+                // Cek apakah nama sudah ada di koleksi "users"
+                const q = query(collection(db, "users"), where("name", "==", name));
+                const querySnapshot = await getDocs(q);
+
+                if (!querySnapshot.empty) {
+                    errorMsg.classList.remove('hidden');
+                    gsap.from(errorMsg, { x: 10, repeat: 5, yoyo: true, duration: 0.05 });
+                } else {
+                    const id = "ALF-" + Math.floor(1000 + Math.random() * 9000);
+                    // Daftarkan nama ke database
+                    await setDoc(doc(db, "users", id), { name: name });
+                    
+                    localStorage.setItem('alief_name', name);
+                    localStorage.setItem('alief_id', id);
+                    window.location.href = "chat.html";
+                }
             }
         };
     </script>
