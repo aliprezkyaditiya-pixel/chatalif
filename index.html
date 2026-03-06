@@ -15,7 +15,7 @@
         
         <div class="flex flex-col gap-4">
             <input type="text" id="username" placeholder="Masukkan Nama Unik">
-            <p id="errorMsg" class="text-red-500 text-xs hidden italic">Username already exist! Coba nama lain.</p>
+            <p id="errorMsg" class="text-red-500 text-[10px] hidden italic">Username already exist! Coba nama lain.</p>
             <button id="loginBtn" class="bg-cyan-400 text-black font-black py-4 rounded-2xl hover:scale-105 transition active:scale-95 shadow-[0_10px_30px_rgba(0,242,255,0.2)]">GENERATE ID & ENTER</button>
         </div>
     </div>
@@ -24,25 +24,39 @@
         import { db, collection, query, where, getDocs, setDoc, doc } from './firebase-config.js';
 
         document.getElementById('loginBtn').onclick = async () => {
-            const name = document.getElementById('username').value.trim();
+            const nameInput = document.getElementById('username');
+            const name = nameInput.value.trim();
             const errorMsg = document.getElementById('errorMsg');
+            const btn = document.getElementById('loginBtn');
             
             if(name) {
-                // Cek apakah nama sudah ada di koleksi "users"
-                const q = query(collection(db, "users"), where("name", "==", name));
-                const querySnapshot = await getDocs(q);
+                btn.innerText = "CHECKING...";
+                btn.disabled = true;
 
-                if (!querySnapshot.empty) {
-                    errorMsg.classList.remove('hidden');
-                    gsap.from(errorMsg, { x: 10, repeat: 5, yoyo: true, duration: 0.05 });
-                } else {
-                    const id = "ALF-" + Math.floor(1000 + Math.random() * 9000);
-                    // Daftarkan nama ke database
-                    await setDoc(doc(db, "users", id), { name: name });
-                    
-                    localStorage.setItem('alief_name', name);
-                    localStorage.setItem('alief_id', id);
-                    window.location.href = "chat.html";
+                try {
+                    // Cek di Firestore apakah nama sudah ada
+                    const q = query(collection(db, "users"), where("name", "==", name));
+                    const querySnapshot = await getDocs(q);
+
+                    if (!querySnapshot.empty) {
+                        errorMsg.classList.remove('hidden');
+                        btn.innerText = "GENERATE ID & ENTER";
+                        btn.disabled = false;
+                        gsap.from(errorMsg, { x: 10, repeat: 5, yoyo: true, duration: 0.05 });
+                    } else {
+                        const id = "ALF-" + Math.floor(1000 + Math.random() * 9000);
+                        // Simpan ke database
+                        await setDoc(doc(db, "users", id), { name: name });
+                        
+                        localStorage.setItem('alief_name', name);
+                        localStorage.setItem('alief_id', id);
+                        window.location.href = "chat.html";
+                    }
+                } catch (e) {
+                    console.error("Error: ", e);
+                    alert("Gagal konek ke Database. Pastikan Rules Firebase sudah 'true'");
+                    btn.disabled = false;
+                    btn.innerText = "GENERATE ID & ENTER";
                 }
             }
         };
